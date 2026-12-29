@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -8,12 +8,7 @@ import { createLogger } from "../src/logger.js";
 import { assertCommand, runCommand } from "../src/process.js";
 import { StateStore, acquireProcessLock } from "../src/state.js";
 import { pathExists } from "../src/utils.js";
-import {
-  Bridge,
-  PLAN_COMMENT_FORMAT_VERSION,
-  buildPlanComment,
-  splitCommentParts
-} from "../src/workflow.js";
+import { Bridge } from "../src/workflow.js";
 
 async function gitCommand(args, cwd) {
   const result = await runCommand("git", args, { cwd, timeoutMs: 30000 });
@@ -100,24 +95,14 @@ class ConfigurableRunner {
     const revised = Boolean(context.previousPlan);
     return {
       summary: revised ? "Revised implementation plan" : "Implement answer()",
-      technicalApproach: "Update index.js and run the test.",
-      analysis: {
-        requirementUnderstanding: "Make answer() return 42 and cover the behavior with a test.",
-        searchedScope: ["package.json", "index.js", "test.js"],
-        problemAnalysis: "The current implementation returns -1 while the test expects 42.",
-        rootCause: "现象：测试断言 42 但实现返回 -1。原因：index.js 中的 answer() 尚未改为目标值。证据：index.js 与 test.js 的断言不一致。",
-        additionalIssues: revised ? ["Keep the revised plan scoped to index.js."] : []
-      },
-      solution: {
-        overallApproach: "Change answer() to return 42 and verify it with the repository test command.",
-        fileChanges: {
-          added: [],
-          modified: [{ path: "index.js", changes: "Return 42 from answer()." }],
-          deleted: []
-        },
-        compatibilityImpact: ["保持现有 CommonJS 导出和 Node.js 测试入口兼容，不新增 any。"],
-        risks: []
-      },
+      requirement: revised
+        ? "# 需求（修订）\n\n让 answer() 返回 42，并保持修改范围仅限 index.js。"
+        : "# 需求\n\n让 answer() 返回 42，并补充自动化测试覆盖。",
+      businessRules: "# 业务规则\n\nanswer() 必须返回 42；测试断言不得弱化。",
+      technicalDesign: "# 技术设计\n\n修改 index.js 中的 answer() 返回 42，并运行仓库测试验证。",
+      apiContract: "# 接口契约\n\n无接口变更：仅调整 answer() 的返回值。",
+      acceptanceCriteria: "# 验收标准\n\n- answer() 返回 42\n- npm test 通过",
+      testPlan: "# 测试计划\n\n运行 npm test，断言 answer() 返回 42。",
       tasks: [
         {
           id: "T1",
@@ -284,24 +269,8 @@ test("workflow delivers end to end and is idempotent on the next cycle", async (
   assert.deepEqual(first.errors, []);
   assert.equal(first.processed[0].phase, "reported");
   assert.deepEqual(fixture.pingcode.statusUpdates.map((entry) => entry.statusId), ["doing", "review"]);
-  assert.equal(fixture.pingcode.comments.length, 2);
-  const planComment = fixture.pingcode.comments[0].content;
-  assert.match(planComment, /【分析问题】/);
-  assert.match(planComment, /需求理解：/);
-  assert.match(planComment, /已搜索范围：/);
-  assert.match(planComment, /问题分析：/);
-  assert.match(planComment, /根因：/);
-  assert.match(planComment, /发现的额外问题：/);
-  assert.match(planComment, /【制定方案】/);
-  assert.match(planComment, /总体方案：/);
-  assert.match(planComment, /变更文件：/);
-  assert.match(planComment, /兼容性影响：/);
-  assert.match(planComment, /风险：/);
-  assert.match(planComment, /【确认执行】/);
-  assert.match(planComment, /Return 42 from answer\(\)/);
-  assert.match(planComment, /验收标准/);
-  assert.match(planComment, /测试计划/);
-  const deliveryComment = fixture.pingcode.comments[1].content;
+  assert.equal(fixture.pingcode.comments.length, 1);
+  const deliveryComment = fixture.pingcode.comments[0].content;
   assert.match(deliveryComment, /【执行方案】/);
   assert.match(deliveryComment, /已完成：/);
   assert.match(deliveryComment, /修改文件：/);
@@ -311,6 +280,11 @@ test("workflow delivers end to end and is idempotent on the next cycle", async (
   assert.equal(record.phase, "reported");
   assert.match(record.commit.sha, /^[0-9a-f]{40}$/);
   assert.equal(record.worktreeCleaned, true);
+  const specRequirement = await readFile(
+    path.join(fixture.config.stateDir, "specs", "REQ-1", "requirement.md"),
+    "utf8"
+  );
+  assert.match(specRequirement, /让 answer\(\) 返回 42/);
   const remoteRef = await runCommand(
     "git",
     ["--git-dir", fixture.remote, "show-ref", "--verify", `refs/heads/${record.branch}`]
@@ -323,7 +297,7 @@ test("workflow delivers end to end and is idempotent on the next cycle", async (
   assert.equal(fixture.runner.planCalls, 1);
   assert.equal(fixture.runner.developCalls.length, 1);
   assert.equal(fixture.codeup.mergeRequests.length, 1);
-  assert.equal(fixture.pingcode.comments.length, 2);
+  assert.equal(fixture.pingcode.comments.length, 1);
 });
 
 test("workflow feeds failed verification back to the agent and retries", async (t) => {
@@ -366,9 +340,8 @@ test("local-only run commits and a later external run resumes without redevelopi
   assert.equal(fixture.runner.planCalls, 1);
   assert.equal(fixture.runner.developCalls.length, 1);
   assert.equal(fixture.codeup.mergeRequests.length, 1);
-  assert.equal(fixture.pingcode.comments.length, 2);
-  assert.match(fixture.pingcode.comments[0].content, /【制定方案】/);
-  assert.match(fixture.pingcode.comments[1].content, /【执行方案】/);
+  assert.equal(fixture.pingcode.comments.length, 1);
+  assert.match(fixture.pingcode.comments[0].content, /【执行方案】/);
   const remoteAfter = await runCommand(
     "git",
     ["--git-dir", fixture.remote, "show-ref", "--verify", `refs/heads/${record.branch}`]
@@ -478,11 +451,8 @@ test("handoff mode develops and tests locally without Codeup credentials, push, 
   assert.equal(fixture.runner.planCalls, 1);
   assert.equal(fixture.runner.developCalls.length, 1);
   assert.deepEqual(fixture.pingcode.statusUpdates.map((entry) => entry.statusId), ["doing"]);
-  assert.equal(fixture.pingcode.comments.length, 2);
-  assert.match(fixture.pingcode.comments[0].content, /【分析问题】/);
-  assert.match(fixture.pingcode.comments[0].content, /【制定方案】/);
-  assert.match(fixture.pingcode.comments[0].content, /【确认执行】/);
-  assert.match(fixture.pingcode.comments[1].content, /本地分支已准备，等待人工提交到 Codeup/);
+  assert.equal(fixture.pingcode.comments.length, 1);
+  assert.match(fixture.pingcode.comments[0].content, /本地分支已准备，等待人工提交到 Codeup/);
   assert.equal(fixture.codeup.mergeRequests.length, 0);
 
   const record = await fixture.stateStore.getItem("p1:req-1");
@@ -673,7 +643,33 @@ test("plan approval gate pauses before development and resumes after approval", 
   assert.ok(record.commit.sha);
 });
 
-test("plan revision versions history, invalidates approval, and posts versioned comments", async (t) => {
+test("plan creates the six spec documents under stateDir/specs", async (t) => {
+  const fixture = await createFixture({
+    externalWrites: true,
+    requirePlanApproval: true
+  });
+  t.after(() => fixture.cleanup());
+  const planned = await fixture.bridge.planItem("REQ-1", { externalWrites: true });
+  assert.equal(planned.phase, "awaiting_approval");
+  const specDir = path.join(fixture.config.stateDir, "specs", "REQ-1");
+  for (const file of [
+    "requirement.md",
+    "business-rules.md",
+    "technical-design.md",
+    "api-contract.md",
+    "acceptance-criteria.md",
+    "test-plan.md"
+  ]) {
+    assert.equal(await pathExists(path.join(specDir, file)), true, file);
+  }
+  const requirement = await readFile(path.join(specDir, "requirement.md"), "utf8");
+  assert.match(requirement, /让 answer\(\) 返回 42/);
+  const businessRules = await readFile(path.join(specDir, "business-rules.md"), "utf8");
+  assert.match(businessRules, /answer\(\) 必须返回 42/);
+  assert.equal(fixture.pingcode.comments.length, 0);
+});
+
+test("plan revision versions history, invalidates approval, and updates spec files", async (t) => {
   const fixture = await createFixture({
     codeup: false,
     createMergeRequest: false,
@@ -683,8 +679,7 @@ test("plan revision versions history, invalidates approval, and posts versioned 
   });
   t.after(() => fixture.cleanup());
   await fixture.bridge.runOnce({ externalWrites: true });
-  assert.equal(fixture.pingcode.comments.length, 1);
-  assert.match(fixture.pingcode.comments[0].content, /请审阅计划 v1/);
+  assert.equal(fixture.pingcode.comments.length, 0);
   assert.equal(fixture.pingcode.statusUpdates.length, 0);
 
   const revised = await fixture.bridge.revisePlan(
@@ -701,9 +696,12 @@ test("plan revision versions history, invalidates approval, and posts versioned 
   assert.equal(revised.tasks[0].title, "Implement answer (revised)");
   assert.equal(fixture.runner.planContexts[1].previousPlan.tasks[0].title, "Implement answer");
   assert.match(fixture.runner.planContexts[1].feedback, /Split the implementation/);
-  assert.equal(fixture.pingcode.comments.length, 2);
-  assert.match(fixture.pingcode.comments[1].content, /请审阅计划 v2/);
-  assert.match(fixture.pingcode.comments[1].content, /本次调整依据：/);
+  assert.equal(fixture.pingcode.comments.length, 0);
+  const requirement = await readFile(
+    path.join(fixture.config.stateDir, "specs", "REQ-1", "requirement.md"),
+    "utf8"
+  );
+  assert.match(requirement, /需求（修订）/);
 
   await assert.rejects(
     () => fixture.bridge.approvePlan("REQ-1", { version: 1 }),
@@ -734,6 +732,7 @@ test("human-edited plans validate, increment versions, and require renewed appro
   const edited = structuredClone(current.plan);
   edited.tasks[0].title = "Human edited task";
   edited.tasks[0].acceptanceCriteria.push("Keep the public API unchanged");
+  edited.businessRules = "# 业务规则\n\n人工补充：answer() 必须返回 42 且不得改动公共导出。";
   const updated = await fixture.bridge.importEditedPlan("REQ-1", edited, {
     externalWrites: false,
     feedback: "Narrowed scope"
@@ -744,6 +743,11 @@ test("human-edited plans validate, increment versions, and require renewed appro
   assert.equal(updated.phase, "awaiting_approval");
   assert.equal(updated.planApproved, null);
   assert.equal(updated.tasks[0].title, "Human edited task");
+  const businessRules = await readFile(
+    path.join(fixture.config.stateDir, "specs", "REQ-1", "business-rules.md"),
+    "utf8"
+  );
+  assert.match(businessRules, /人工补充/);
   await assert.rejects(
     () =>
       fixture.bridge.importEditedPlan(
@@ -751,7 +755,7 @@ test("human-edited plans validate, increment versions, and require renewed appro
         { summary: "missing required fields" },
         {}
       ),
-    /technicalApproach|tasks/
+    /requirement|tasks/
   );
   const approved = await fixture.bridge.approvePlan("REQ-1");
   assert.equal(approved.planApproved.version, 2);
@@ -794,106 +798,6 @@ test("plan revision after a failed development keeps the old worktree and starts
   assert.equal(await pathExists(beforeRevision.worktree), true);
 });
 
-test("legacy plans render AGENTS sections without misclassifying mentioned files", () => {
-  const comment = buildPlanComment({
-    workItem: {
-      code: "REQ-1",
-      title: "Fix cursor jump",
-      description: "Keep the cursor stable while typing."
-    },
-    plan: {
-      summary: "The asynchronous decorator update overwrites newer editor state.",
-      technicalApproach: "Commit editor state atomically and reject stale responses.",
-      tasks: [
-        {
-          id: "T1",
-          title: "Fix editor state",
-          description:
-            "修改 src/models/richEditor.js。新增 reducer 保存最新 EditorState，并更新 src/pages/RichEditInput.js。",
-          acceptanceCriteria: ["Cursor remains stable"],
-          testPlan: [
-            "新增 src/models/richEditor.test.js 覆盖乱序响应。",
-            "mock src/services/spellCheck.ts 为可控 Promise。",
-            "扩展 src/pages/RichEditInput.test.js 覆盖中文输入。"
-          ]
-        }
-      ],
-      risks: ["No browser E2E runner"]
-    },
-    tasks: null,
-    version: 2,
-    planHashValue: "0123456789abcdef"
-  });
-
-  assert.match(comment, /^【分析问题】/);
-  assert.match(comment, /【制定方案】/);
-  assert.match(comment, /【确认执行】/);
-  const fileChanges = comment.slice(
-    comment.indexOf("变更文件："),
-    comment.indexOf("兼容性影响：")
-  );
-  assert.match(fileChanges, /新增文件：\n- src\/models\/richEditor\.test\.js/);
-  assert.match(fileChanges, /修改文件：[\s\S]*- src\/models\/richEditor\.js/);
-  assert.match(fileChanges, /修改文件：[\s\S]*- src\/pages\/RichEditInput\.test\.js/);
-  assert.doesNotMatch(fileChanges, /src\/services\/spellCheck\.ts/);
-});
-
-test("long plan comments are split into bounded PingCode-safe parts", async (t) => {
-  const longChinese = "中文输入法光标与选区回归验证。".repeat(500);
-  const chunks = splitCommentParts(`### 计划\n\n${longChinese}`);
-  assert.ok(chunks.length > 1);
-  assert.ok(chunks.every((chunk) => chunk.length <= 1500));
-  assert.ok(chunks.every((chunk) => Buffer.byteLength(chunk, "utf8") <= 2800));
-  assert.equal(chunks.join("").replace(/\n/g, ""), `### 计划${longChinese}`);
-
-  const fixture = await createFixture({
-    externalWrites: false,
-    requirePlanApproval: true
-  });
-  t.after(() => fixture.cleanup());
-  await fixture.bridge.planItem("REQ-1", { externalWrites: false });
-  const record = await fixture.stateStore.getItem("p1:req-1");
-  const edited = structuredClone(record.plan);
-  edited.technicalApproach = longChinese;
-  edited.tasks[0].description = longChinese;
-  const updated = await fixture.bridge.importEditedPlan("REQ-1", edited, {
-    externalWrites: true,
-    feedback: "Stress test long comment splitting"
-  });
-  assert.ok(fixture.pingcode.comments.length > 1);
-  assert.equal(updated.external.planCommentParts, fixture.pingcode.comments.length);
-  assert.match(fixture.pingcode.comments[0].content, /第 1\//);
-  assert.ok(
-    fixture.pingcode.comments.every((entry) => Buffer.byteLength(entry.content, "utf8") < 3500)
-  );
-});
-
-test("plan comments republish when the comment format version changes", async (t) => {
-  const fixture = await createFixture({
-    externalWrites: true,
-    requirePlanApproval: true
-  });
-  t.after(() => fixture.cleanup());
-
-  const planned = await fixture.bridge.planItem("REQ-1", { externalWrites: true });
-  assert.equal(planned.external.planCommentVersion, 1);
-  assert.equal(planned.external.planCommentFormatVersion, PLAN_COMMENT_FORMAT_VERSION);
-  assert.equal(fixture.pingcode.comments.length, 1);
-  assert.match(fixture.pingcode.comments[0].content, /【分析问题】/);
-
-  await fixture.stateStore.updateItem("p1:req-1", (current) => ({
-    external: {
-      ...(current.external || {}),
-      planCommentFormatVersion: 0
-    }
-  }));
-  const refreshed = await fixture.bridge.planItem("REQ-1", { externalWrites: true });
-  assert.equal(refreshed.external.planCommentFormatVersion, PLAN_COMMENT_FORMAT_VERSION);
-  assert.equal(fixture.pingcode.comments.length, 2);
-  assert.match(fixture.pingcode.comments[1].content, /【制定方案】/);
-  assert.match(fixture.pingcode.comments[1].content, /【确认执行】/);
-});
-
 test("failure notifications use the AGENTS execution-report format", async (t) => {
   const fixture = await createFixture({
     behavior: "pass",
@@ -906,8 +810,8 @@ test("failure notifications use the AGENTS execution-report format", async (t) =
 
   const summary = await fixture.bridge.runOnce({ externalWrites: true });
   assert.equal(summary.errors.length, 1);
-  assert.equal(fixture.pingcode.comments.length, 2);
-  const failureComment = fixture.pingcode.comments[1].content;
+  assert.equal(fixture.pingcode.comments.length, 1);
+  const failureComment = fixture.pingcode.comments[0].content;
   assert.match(failureComment, /【执行方案】/);
   assert.match(failureComment, /已完成：/);
   assert.match(failureComment, /修改文件：/);

@@ -2,7 +2,7 @@
 
 把 PingCode 需求自动推进到本地开发、测试和交付准备的 AI 编排器。
 
-默认流程不会把代码推送到 Codeup，也不会创建合并请求；它在本地隔离 worktree 中完成开发、运行测试并提交到本地 `ai/...` 分支，之后由你自行检查、推送和处理 Codeup。PingCode 的计划拆分、状态更新和结果通过评论回写，不会创建子工作项。
+默认流程不会把代码推送到 Codeup，也不会创建合并请求；它在本地隔离 worktree 中完成开发、运行测试并提交到本地 `ai/...` 分支，之后由你自行检查、推送和处理 Codeup。Spec-Driven：每个需求先生成一套开发规范（`requirement.md`、`business-rules.md`、`technical-design.md`、`api-contract.md`、`acceptance-criteria.md`、`test-plan.md`，存放在 `stateDir/specs/<编号>/`；本地配置为项目内 `.ai-bridge/specs/<编号>/`，已被 `.gitignore` 忽略），批准后 Claude 按规范开发。PingCode 的状态更新和结果通过评论回写，不会创建子工作项，也不发计划/规范评论。
 
 项目不依赖第三方 npm 包，只需要 Node.js 20+、Git、Claude Code CLI（`claude`，2.1.259+）和 PingCode 凭据。Codeup OpenAPI 自动交付是可选能力，默认关闭且不需要阿里云凭据。
 
@@ -11,10 +11,10 @@
 1. 从配置的 PingCode 项目拉取需求，按状态和负责人过滤。
 2. 用需求内容指纹做幂等判断；已完成或等待人工处理的条目不会重复执行。
 3. 基于发布解析出的目标分支创建独立只读 worktree 和 `ai/...` 本地分支，不切换或覆盖主工作区。
-4. Claude 只开放只读工具（`Read`、`Glob`、`Grep`，无 Bash/Edit/Write）实际检查仓库，通过 `--json-schema` 输出经过非占位校验的结构化计划；开启回写后，按仓库 `AGENTS.md` 的 `【分析问题】`、`【制定方案】`、`【确认执行】` 结构拆分并发布符合 PingCode 长度限制的带版本号计划评论。
+4. Claude 只开放只读工具（`Read`、`Glob`、`Grep`，无 Bash/Edit/Write）实际检查仓库，通过 `--json-schema` 生成一套经非占位校验的 Spec-Driven 开发规范：`requirement.md`、`business-rules.md`、`technical-design.md`、`api-contract.md`、`acceptance-criteria.md`、`test-plan.md`，写入 `stateDir/specs/<编号>/`，不发布计划评论。
 5. 默认进入 `awaiting_approval`，此时不会写代码、运行 setup 或切换 PingCode 为进行中。
-6. 你可以根据反馈重新生成计划，或人工编辑经过 Schema 校验的计划；每次修改都会生成新版本并使旧批准失效。
-7. 明确批准计划后，Claude 才在 worktree 中编码；编排器独立执行 `verifyCommands`，失败时把真实失败输出反馈给下一次尝试。
+6. 你可以根据反馈重新生成规范，或人工编辑经过 Schema 校验的计划；每次修改都会生成新版本并使旧批准失效。
+7. 明确批准后，Claude 才在 worktree 中按已批准的规范开发（六份规范文档作为权威依据）；编排器独立执行 `verifyCommands`，失败时把真实失败输出反馈给下一次尝试。
 8. 验证通过后提交到本地分支，清理临时 worktree，并保留分支和提交供人工接管。
 9. 开启 `externalWrites` 后，自动更新 PingCode 状态并发送实现摘要与测试结果评论。
 10. 只有显式开启 `pushBranch` 和 `createMergeRequest` 时，才推送 Codeup 分支并创建合并请求。
@@ -112,9 +112,9 @@ node bin/ai-bridge.js sync --config ai-bridge.config.json
 # 查看本轮会处理哪些需求
 node bin/ai-bridge.js run --dry-run --config ai-bridge.config.json
 
-# 只生成计划并停在 awaiting_approval，不改代码
+# 只生成开发规范（6 份 md + 结构化计划）并停在 awaiting_approval，不改代码
 node bin/ai-bridge.js plan IWS-1977 --config ai-bridge.config.json
-node bin/ai-bridge.js plan show IWS-1977
+node bin/ai-bridge.js plan show IWS-1977   # 打印规范全文；文件在 .ai-bridge/specs/IWS-1977/
 
 # 如果不符合想法，按反馈生成 v2；也可以用 plan edit 手工编辑并校验
 node bin/ai-bridge.js plan revise IWS-1977 --feedback "只改报告编辑页，不新增依赖，并补充回归测试"
@@ -137,7 +137,7 @@ node bin/ai-bridge.js run --config ai-bridge.config.json --external-writes
 node bin/ai-bridge.js run --config ai-bridge.config.json --watch
 ```
 
-在该模式下，工具会按阶段发表符合仓库 `AGENTS.md` 格式的“分析问题 / 制定方案 / 确认执行”计划评论和“执行方案”交付评论，并更新状态；不会创建 PingCode 子工作项，也不会推送 Codeup、创建 MR 或要求 Codeup 凭据。
+在该模式下，工具会发送【执行方案】交付评论（失败时发送失败原因评论）并更新状态；不会发计划/规范评论，不会创建 PingCode 子工作项，也不会推送 Codeup、创建 MR 或要求 Codeup 凭据。
 
 `--watch` 默认每 60 秒执行一轮，每轮默认最多处理一个需求。按 `Ctrl+C` 会等待当前步骤结束后退出，不会强制杀死正在执行的 Claude 或测试。
 
@@ -179,10 +179,10 @@ node bin/ai-bridge.js run --config ai-bridge.config.json --watch
 | `pingcode projects` | 列出可见 PingCode 项目 |
 | `pingcode inspect` | 查看项目的工作项类型和状态 ID |
 | `pingcode configure` | 将项目、仓库、类型和状态 ID 自动写入配置 |
-| `plan` | 只生成结构化计划，发布可选计划评论，并停在 `awaiting_approval` |
-| `plan show` | 查看当前或历史计划版本、任务、反馈和批准状态 |
-| `plan revise` | 根据自然语言反馈重新生成计划并递增版本 |
-| `plan edit` | 用编辑器或 `--file` 修改结构化计划，经 Schema 校验后生成新版本 |
+| `plan` | 只生成开发规范（6 份 md 写入 `stateDir/specs/<编号>/`）和结构化计划，停在 `awaiting_approval` |
+| `plan show` | 查看当前或历史计划版本、规范全文、任务、反馈和批准状态 |
+| `plan revise` | 根据自然语言反馈重新生成规范并递增版本 |
+| `plan edit` | 用编辑器或 `--file` 修改规范化计划 JSON（含 6 份规范），经 Schema 校验后生成新版本 |
 | `plan approve` | 批准指定计划版本；绑定计划哈希、需求指纹、仓库和目标分支 |
 | `doctor` | 离线检查配置、工具、仓库和基线分支 |
 | `sync` | 拉取 PingCode 需求并写入本地状态 |
@@ -206,9 +206,10 @@ node bin/ai-bridge.js run --config ai-bridge.config.json --watch
 
 ## 状态与故障恢复
 
-默认状态目录为 `~/.ai-bridge`：
+状态目录由 `stateDir` 指定（默认 `~/.ai-bridge`；本仓库配置为项目内相对路径 `.ai-bridge`，已被 `.gitignore` 忽略）：
 
 - `state.json`：需求阶段、本地计划与任务拆分、本地分支、提交、测试结果和事件历史。
+- `specs/<编号>/`：每个需求的开发规范（`requirement.md`、`business-rules.md`、`technical-design.md`、`api-contract.md`、`acceptance-criteria.md`、`test-plan.md`），随计划版本覆盖。
 - `runs/`：每个需求的提示词、Claude 输出日志、结构化结果和测试日志。
 - `worktrees/`：隔离开发目录。成功后默认清理，失败时保留用于排查。
 
@@ -223,8 +224,7 @@ node bin/ai-bridge.js run --config ai-bridge.config.json --watch
 - 需求标题、描述或类型变化会产生新指纹，自动进入下一轮；纯状态变化不会误触发重跑。
 - 测试失败最多重试 `workflow.maxAttempts` 次；每次都会把实际失败输出交给 Claude。
 - Claude 报告 `blocked`、测试持续失败或 PingCode 接口失败时，默认不再自动领取，直到 `--retry` 或需求内容变化。
-- 计划评论和交付评论的哈希都会持久化，避免续跑时重复发送。
-- 较长的计划会自动按字符数和 UTF-8 字节数拆分为多条有序评论，并记录分段数量。
+- 交付评论和失败评论的哈希都会持久化，避免续跑时重复发送。
 - 可选 Codeup 模式还支持复用已存在的开放 MR，应对“远端已创建但本地保存前中断”的情况。
 
 ## 工作项文本路由
@@ -309,7 +309,7 @@ PingCode 不同租户或开放平台版本的路径、字段若有差异，可�
 ## 开发与验证
 
 ```bash
-npm test          # 55 项单元/集成测试
+npm test          # 53 项单元/集成测试
 npm run demo      # 默认本地交接路径：本地分支、测试、PingCode 回写，不推送 Codeup
 node bin/ai-bridge.js demo --codeup  # 可选 Codeup 推送/MR 路径
 npm run check     # 语法检查 + 测试
@@ -324,7 +324,8 @@ src/pingcode.js            PingCode API 与需求规范化
 src/pingcode-onboarding.js PingCode 项目/类型/状态发现与配置写入
 src/routing.js             工作项文本路由和发布分支匹配
 src/agent.js               Claude 提示词、执行与结构化输出
-src/comments.js            计划评论、交付评论与 MR 描述的渲染和分段
+src/comments.js            交付评论、失败评论与 MR 描述的渲染
+src/spec.js                开发规范（spec）文件写入
 src/git.js                 worktree、提交、推送
 src/workflow.js            状态机、重试、回写与幂等
 src/state.js               原子状态存储与进程锁

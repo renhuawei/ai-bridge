@@ -34,15 +34,11 @@ import {
 } from "./routing.js";
 import { validatePlan } from "./agent.js";
 import {
-  PLAN_COMMENT_FORMAT_VERSION,
   buildMergeRequestDescription,
   buildPingCodeComment,
-  buildPlanComment,
-  splitCommentParts,
   summarizeVerification
 } from "./comments.js";
-
-export { PLAN_COMMENT_FORMAT_VERSION, buildPlanComment, splitCommentParts };
+import { writeSpecFiles } from "./spec.js";
 
 export class NeedsAttentionError extends Error {
   constructor(message, details = {}) {
@@ -230,8 +226,6 @@ function makeInitialRecord(descriptor, runNumber = 1) {
     external: {
       workingStatus: false,
       reviewStatus: false,
-      planCommentHash: "",
-      planCommentFormatVersion: 0,
       commentHash: ""
     },
     lastError: null,
@@ -724,9 +718,7 @@ export class Bridge {
     const descriptor = await this.#descriptorForItem(itemFilter, options);
     const existing = await this.stateStore.getItem(descriptor.key);
     if (existing?.plan) {
-      const externalWrites =
-        options.externalWrites ?? this.config.workflow.externalWrites;
-      let record = await this.#ensurePlanComment(existing, descriptor, { externalWrites });
+      let record = existing;
       if (record.phase === "awaiting_approval" || record.phase === "planned") {
         await this.#cleanupWorktree(record, this.config.repositories[record.repositoryName]);
         record = await this.stateStore.getItem(record.key);
@@ -830,7 +822,7 @@ export class Bridge {
         title: record.title
       }
     };
-    let recordUpdated = await this.stateStore.updateItem(
+    await this.stateStore.updateItem(
       record.key,
       (current) => ({
         ...applyNewPlan(current, incomingPlan, descriptor, {
@@ -848,9 +840,7 @@ export class Bridge {
         message: `Saved edited plan v${record.planVersion + 1}; approval is required again`
       }
     );
-    recordUpdated = await this.#ensurePlanComment(recordUpdated, descriptor, {
-      externalWrites: options.externalWrites
-    });
+    await writeSpecFiles(this.config.stateDir, record.code, incomingPlan);
     return this.stateStore.getItem(record.key);
   }
 
@@ -967,9 +957,8 @@ export class Bridge {
               : `${plan.tasks.length} task(s): ${plan.summary}`
           }
         );
+        await writeSpecFiles(this.config.stateDir, workItem.code, plan);
       }
-
-      record = await this.#ensurePlanComment(record, descriptor, { externalWrites });
 
       const requireApproval = this.config.workflow.requirePlanApproval !== false;
       if (options.planOnly) {
@@ -1306,72 +1295,6 @@ export class Bridge {
     }
   }
 
-  async #ensurePlanComment(record, descriptor, options = {}) {
-    const externalWrites =
-      options.externalWrites ?? this.config.workflow.externalWrites;
-    if (
-      !externalWrites ||
-      this.config.workflow.commentOnPingCode === false ||
-      !record.plan ||
-      (
-        record.external?.planCommentVersion === record.planVersion &&
-        record.external?.planCommentFormatVersion === PLAN_COMMENT_FORMAT_VERSION
-      )
-    ) {
-      return record;
-    }
-    const planComment = buildPlanComment({
-      workItem: descriptor.workItem,
-      plan: record.plan,
-      tasks: record.tasks,
-      version: record.planVersion,
-      feedback: record.planFeedback,
-      planHashValue: record.planHash
-    });
-    const planCommentHash = sha256(planComment);
-    const parts = splitCommentParts(planComment);
-    for (let index = 0; index < parts.length; index += 1) {
-      const partHeader =
-        parts.length > 1
-          ? `_AI 计划 v${record.planVersion} · 第 ${index + 1}/${parts.length} 部分_`
-          : "";
-      await this.pingcode.createComment(
-        descriptor.project,
-        descriptor.workItem.id,
-        [partHeader, parts[index]].filter(Boolean).join("\n\n")
-      );
-    }
-    const recoverFromCommentFailure =
-      record.phase === "needs_attention" &&
-      /\/v2\/comments/.test(record.lastError?.message || "");
-    return this.stateStore.updateItem(
-      record.key,
-      (current) => ({
-        external: {
-          ...(current.external || {}),
-          planCommentHash,
-          planCommentVersion: record.planVersion,
-          planCommentFormatVersion: PLAN_COMMENT_FORMAT_VERSION,
-          planCommentParts: parts.length
-        },
-        ...(recoverFromCommentFailure
-          ? {
-              phase:
-                this.config.workflow.requirePlanApproval === false
-                  ? "planned"
-                  : "awaiting_approval",
-              planApproved: null,
-              lastError: null
-            }
-          : {})
-      }),
-      {
-        type: "pingcode_plan_comment_added",
-        message: `Plan v${record.planVersion} posted in ${parts.length} comment part(s)`
-      }
-    );
-  }
-
   async #prepareRecord(descriptor, options) {
     const existing = await this.stateStore.getItem(descriptor.key);
     if (!existing) {
@@ -1602,7 +1525,6 @@ export class Bridge {
 
 export const workflowInternals = {
   buildMergeRequestDescription,
-  buildPlanComment,
   buildPingCodeComment,
   isEligible,
   summarizeVerification

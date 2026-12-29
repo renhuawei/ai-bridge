@@ -14,25 +14,13 @@ import {
 } from "../src/agent.js";
 
 const validPlan = {
-  summary: "Add feature",
-  technicalApproach: "Update module and tests",
-  analysis: {
-    requirementUnderstanding: "Expose a feature that returns the expected value.",
-    searchedScope: ["index.js", "test.js"],
-    problemAnalysis: "The current implementation returns an incorrect value.",
-    rootCause: "现象：结果不符合预期。原因：实现仍返回旧值。证据：现有测试与 index.js 实现不一致。",
-    additionalIssues: []
-  },
-  solution: {
-    overallApproach: "Update index.js and extend tests without changing the public API.",
-    fileChanges: {
-      added: [],
-      modified: [{ path: "index.js", changes: "Return the expected value." }],
-      deleted: []
-    },
-    compatibilityImpact: ["保持现有 Node.js 与公共 API 兼容，不新增 any。"],
-    risks: []
-  },
+  summary: "Add feature returning the expected value",
+  requirement: "# 需求\n\n在 demo 仓库中提供可通过测试验证的 answer() 特性。",
+  businessRules: "# 业务规则\n\nanswer() 必须返回 42；不得破坏现有公共 API。",
+  technicalDesign: "# 技术设计\n\n修改 index.js 让 answer() 返回 42，并在 test.js 中补充断言。",
+  apiContract: "# 接口契约\n\nindex.js 导出 answer(): number，返回 42。",
+  acceptanceCriteria: "# 验收标准\n\n- answer() 返回 42\n- npm test 通过",
+  testPlan: "# 测试计划\n\n在 test.js 中断言 answer() 返回 42，并运行 npm test。",
   tasks: [
     {
       id: "T1",
@@ -81,29 +69,21 @@ test("agent response validators reject incomplete structured output", () => {
     /non-empty array/
   );
   assert.throws(
-    () =>
-      validatePlan({
-        ...validPlan,
-        analysis: { ...validPlan.analysis, searchedScope: [] }
-      }),
-    /at least 1/
+    () => validatePlan({ ...validPlan, requirement: "" }),
+    /requirement/
+  );
+  assert.throws(
+    () => validatePlan({ ...validPlan, technicalDesign: "pending" }),
+    /too short|placeholder|actionable/
+  );
+  assert.throws(
+    () => validatePlan({ ...validPlan, apiContract: "none" }),
+    /placeholder|actionable/
   );
   assert.throws(
     () =>
       validatePlan({
         ...validPlan,
-        solution: {
-          ...validPlan.solution,
-          fileChanges: { ...validPlan.solution.fileChanges, modified: [{ path: "index.js" }] }
-        }
-      }),
-    /solution\.fileChanges\.modified\[0\]\.changes/
-  );
-  assert.throws(
-    () =>
-      validatePlan({
-        ...validPlan,
-        technicalApproach: "pending",
         tasks: [{ ...validPlan.tasks[0], testPlan: ["pending"] }]
       }),
     /too short|placeholder|actionable/
@@ -122,7 +102,7 @@ test("agent response validators reject incomplete structured output", () => {
   );
 });
 
-test("plan prompt requires repository-grounded AGENTS analysis and solution fields", () => {
+test("plan prompt asks for the six spec documents grounded in the repository", () => {
   const prompt = buildPlanPrompt({
     workItem: {
       id: "1",
@@ -139,10 +119,13 @@ test("plan prompt requires repository-grounded AGENTS analysis and solution fiel
     repositoryName: "demo"
   });
   assert.match(prompt, /Follow repository AGENTS\.md/);
-  assert.match(prompt, /analysis: requirementUnderstanding/);
-  assert.match(prompt, /solution: overallApproach/);
-  assert.match(prompt, /现象、原因、证据/);
-  assert.match(prompt, /framework, runtime, browser, and type-safety impact/);
+  assert.match(prompt, /requirement: 需求说明（requirement\.md）/);
+  assert.match(prompt, /businessRules: 业务规则（business-rules\.md）/);
+  assert.match(prompt, /technicalDesign: 技术设计（technical-design\.md）/);
+  assert.match(prompt, /apiContract: 接口契约（api-contract\.md）/);
+  assert.match(prompt, /acceptanceCriteria: 验收标准（acceptance-criteria\.md）/);
+  assert.match(prompt, /testPlan: 测试计划（test-plan\.md）/);
+  assert.match(prompt, /level-1 heading/);
 });
 
 test("development prompt includes previous failures and repository rules", () => {
@@ -170,6 +153,9 @@ test("development prompt includes previous failures and repository rules", () =>
   assert.match(prompt, /Do not edit generated files/);
   assert.match(prompt, /AssertionError: expected 0 to equal 42/);
   assert.match(prompt, /1\. npm test/);
+  assert.match(prompt, /requirement\.md/);
+  assert.match(prompt, /test-plan\.md/);
+  assert.match(prompt, /在 demo 仓库中提供可通过测试验证的 answer\(\) 特性/);
 });
 
 test("ClaudeRunner invokes the configured CLI and reads the structured result", async () => {
@@ -189,7 +175,7 @@ if (schema.$schema) {
 const input = readFileSync(0, "utf8");
 writeFileSync(path.join(process.cwd(), "received-prompt.txt"), input);
 writeFileSync(path.join(process.cwd(), "received-args.json"), JSON.stringify(args));
-const structured = schema.properties && schema.properties.technicalApproach
+const structured = schema.properties && schema.properties.requirement
   ? ${JSON.stringify(validPlan)}
   : ${JSON.stringify(validDevelopment)};
 process.stdout.write(JSON.stringify({
@@ -233,7 +219,7 @@ process.stderr.write("fake claude stderr line\\n");
       outputDir,
       timeoutMs: 15000
     });
-    assert.equal(plan.summary, "Add feature");
+    assert.equal(plan.summary, "Add feature returning the expected value");
     const planArgs = JSON.parse(await readFile(path.join(root, "received-args.json"), "utf8"));
     assert.ok(planArgs.includes("--print"));
     assert.equal(planArgs[planArgs.indexOf("--output-format") + 1], "json");

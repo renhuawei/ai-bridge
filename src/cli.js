@@ -15,6 +15,7 @@ import {
 } from "./pingcode-onboarding.js";
 import { StateStore } from "./state.js";
 import { findRecordByItemSelector, planHash } from "./workflow.js";
+import { SPEC_FILES, specDirFor } from "./spec.js";
 import { expandHome, redactSecrets } from "./utils.js";
 import { runCommand } from "./process.js";
 
@@ -325,7 +326,7 @@ function selectPlanVersion(record, requestedVersion) {
   return { ...historical, current: false };
 }
 
-function formatPlanRecord(record, selected) {
+function formatPlanRecord(record, selected, specDir = "") {
   const plan = selected.plan;
   if (!plan) {
     return `${record.code}: no plan exists (phase=${record.phase})`;
@@ -342,13 +343,14 @@ function formatPlanRecord(record, selected) {
     `Target branch: ${record.targetBranch || "-"}`,
     `Source: ${selected.source || "claude"}`,
     `Summary: ${plan.summary}`,
-    "",
-    "Technical approach:",
-    plan.technicalApproach,
-    "",
-    "Tasks:"
+    ...(specDir ? [`Spec directory: ${specDir}`] : []),
+    ""
   ];
-  for (const [index, task] of plan.tasks.entries()) {
+  for (const { field, file } of SPEC_FILES) {
+    lines.push(`## ${file}`, "", String(plan[field] || "-").trim(), "");
+  }
+  lines.push("Tasks:");
+  for (const [index, task] of (plan.tasks || []).entries()) {
     lines.push(
       `${index + 1}. ${task.id}: ${task.title}`,
       `   ${task.description}`,
@@ -406,7 +408,7 @@ async function handlePlan(options, configPath) {
   if (subcommand === "create") {
     const record = await runtime.bridge.planItem(item, { externalWrites });
     process.stdout.write(
-      `${formatPlanRecord(record, selectPlanVersion(record))}\n\n` +
+      `${formatPlanRecord(record, selectPlanVersion(record), specDirFor(config.stateDir, record.code))}\n\n` +
       "Next commands:\n" +
       `  node bin/ai-bridge.js plan revise ${record.code} --feedback-file feedback.md\n` +
       `  node bin/ai-bridge.js plan edit ${record.code}\n` +
@@ -424,7 +426,7 @@ async function handlePlan(options, configPath) {
         `${JSON.stringify({ record, selected }, null, 2)}\n`
       );
     } else {
-      process.stdout.write(`${formatPlanRecord(record, selected)}\n`);
+      process.stdout.write(`${formatPlanRecord(record, selected, specDirFor(config.stateDir, record.code))}\n`);
     }
     return;
   }
@@ -439,7 +441,7 @@ async function handlePlan(options, configPath) {
     });
     process.stdout.write(
       `Plan revised to v${record.planVersion}; previous approval is invalid.\n\n` +
-      `${formatPlanRecord(record, selectPlanVersion(record))}\n`
+      `${formatPlanRecord(record, selectPlanVersion(record), specDirFor(config.stateDir, record.code))}\n`
     );
     return;
   }
@@ -495,7 +497,7 @@ async function handlePlan(options, configPath) {
     });
     process.stdout.write(
       `Saved edited plan v${updated.planVersion}; approval is required again.\n\n` +
-      `${formatPlanRecord(updated, selectPlanVersion(updated))}\n`
+      `${formatPlanRecord(updated, selectPlanVersion(updated), specDirFor(config.stateDir, updated.code))}\n`
     );
     return;
   }
@@ -647,7 +649,7 @@ async function handleDemo(options) {
     `- Local branch: ${report.branch}`,
     `- Commit: ${report.commit}`,
     `- PingCode statuses: ${report.statusTransitions.join(" -> ")}`,
-    `- PingCode comments: ${report.comments} (plan + delivery)`,
+    `- PingCode comments: ${report.comments} (delivery)`,
     `- Verification: ${report.verification.map((entry) => `${entry.command}=${entry.ok ? "pass" : "fail"}`).join(", ")}`
   ];
   if (report.mergeRequest) {

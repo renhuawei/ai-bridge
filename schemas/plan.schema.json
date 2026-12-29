@@ -4,9 +4,12 @@
   "additionalProperties": false,
   "required": [
     "summary",
-    "technicalApproach",
-    "analysis",
-    "solution",
+    "requirement",
+    "businessRules",
+    "technicalDesign",
+    "apiContract",
+    "acceptanceCriteria",
+    "testPlan",
     "tasks",
     "risks"
   ],
@@ -15,146 +18,29 @@
       "type": "string",
       "description": "Short restatement of the requested outcome."
     },
-    "technicalApproach": {
+    "requirement": {
       "type": "string",
-      "description": "Concrete implementation approach grounded in the repository."
+      "description": "requirement.md — 需求说明：背景、现状行为、期望行为、范围内/范围外事项。Markdown 文档。"
     },
-    "analysis": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "requirementUnderstanding",
-        "searchedScope",
-        "problemAnalysis",
-        "rootCause",
-        "additionalIssues"
-      ],
-      "properties": {
-        "requirementUnderstanding": {
-          "type": "string",
-          "minLength": 1
-        },
-        "searchedScope": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "problemAnalysis": {
-          "type": "string",
-          "minLength": 1
-        },
-        "rootCause": {
-          "type": "string",
-          "minLength": 1
-        },
-        "additionalIssues": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      }
+    "businessRules": {
+      "type": "string",
+      "description": "business-rules.md — 业务规则：业务约束、边界条件、异常与交互规则。Markdown 文档。"
     },
-    "solution": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "overallApproach",
-        "fileChanges",
-        "compatibilityImpact",
-        "risks"
-      ],
-      "properties": {
-        "overallApproach": {
-          "type": "string",
-          "minLength": 1
-        },
-        "fileChanges": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "added",
-            "modified",
-            "deleted"
-          ],
-          "properties": {
-            "added": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "path",
-                  "purpose"
-                ],
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "purpose": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "modified": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "path",
-                  "changes"
-                ],
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "changes": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "deleted": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "path",
-                  "reason"
-                ],
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "compatibilityImpact": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "risks": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      }
+    "technicalDesign": {
+      "type": "string",
+      "description": "technical-design.md — 技术设计：实现思路、修改的文件与模块、数据流/状态流、兼容性影响。Markdown 文档。"
+    },
+    "apiContract": {
+      "type": "string",
+      "description": "api-contract.md — 接口契约：接口、请求/响应结构、字段与类型、错误码；无接口变更时明确说明。Markdown 文档。"
+    },
+    "acceptanceCriteria": {
+      "type": "string",
+      "description": "acceptance-criteria.md — 验收标准：可逐条验证的验收条目。Markdown 文档。"
+    },
+    "testPlan": {
+      "type": "string",
+      "description": "test-plan.md — 测试计划：自动化测试与回归测试方案、需要覆盖的边界与异常。Markdown 文档。"
     },
     "tasks": {
       "type": "array",

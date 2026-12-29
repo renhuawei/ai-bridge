@@ -78,27 +78,13 @@ class DemoRunner {
   async plan() {
     return {
       summary: "Add answer() returning 42 and verify it with the test suite.",
-      technicalApproach: "Create a small CommonJS module and assert its return value in test.js.",
-      analysis: {
-        requirementUnderstanding: "Provide answer() returning 42 and cover it with an automated test.",
-        searchedScope: ["package.json", "index.js", "test.js"],
-        problemAnalysis: "The demo repository test requires ./index.js, but no module exporting answer() exists.",
-        rootCause: "现象：require('./index.js') 失败。原因：index.js 尚未实现 answer()。证据：初始仓库存在 test.js，但没有 index.js。",
-        additionalIssues: []
-      },
-      solution: {
-        overallApproach: "Implement the minimal CommonJS module and keep the existing test command as the verification gate.",
-        fileChanges: {
-          added: [{ path: "index.js", purpose: "Export answer() returning 42." }],
-          modified: [{ path: "test.js", changes: "Assert that answer() returns 42." }],
-          deleted: []
-        },
-        compatibilityImpact: [
-          "不涉及浏览器 API 或前端框架变更。",
-          "保持 Node.js CommonJS 兼容，不新增依赖或类型风险。"
-        ],
-        risks: []
-      },
+      requirement: "# 需求\n\n在 demo 仓库中提供 answer() 函数并返回 42，并用自动化测试覆盖。",
+      businessRules: "# 业务规则\n\nanswer() 必须始终返回 42；测试必须断言该值。",
+      technicalDesign:
+        "# 技术设计\n\n新增 CommonJS 模块 index.js 导出 answer()；在 test.js 中断言其返回值。",
+      apiContract: "# 接口契约\n\nindex.js 导出 answer(): number，返回 42。",
+      acceptanceCriteria: "# 验收标准\n\n- answer() 返回 42\n- npm test 通过",
+      testPlan: "# 测试计划\n\n在 test.js 中调用 answer() 并断言等于 42，执行 npm test。",
       tasks: [
         {
           id: "T1",
@@ -269,14 +255,11 @@ export async function runDemo(options = {}) {
       throw new Error("Demo workflow did not commit and clean up its worktree");
     }
     if (
-      pingcode.comments.length !== 2 ||
-      !pingcode.comments[0]?.content.includes("【分析问题】") ||
-      !pingcode.comments[0]?.content.includes("【制定方案】") ||
-      !pingcode.comments[0]?.content.includes("【确认执行】") ||
-      !pingcode.comments[1]?.content.includes("【执行方案】") ||
-      !pingcode.comments[1]?.content.includes("验证结果：")
+      pingcode.comments.length !== 1 ||
+      !pingcode.comments[0]?.content.includes("【执行方案】") ||
+      !pingcode.comments[0]?.content.includes("验证结果：")
     ) {
-      throw new Error("Demo workflow did not post plan and delivery comments");
+      throw new Error("Demo workflow did not post the delivery comment");
     }
     const remoteBranchRef = `refs/heads/${record.branch}`;
     const branchCheck = await runCommand("git", ["--git-dir", remote, "show-ref", "--verify", remoteBranchRef]);
@@ -303,7 +286,7 @@ export async function runDemo(options = {}) {
       if (codeup.mergeRequests.length !== 0 || branchCheck.ok) {
         throw new Error("Default demo unexpectedly touched Codeup");
       }
-      if (!pingcode.comments[1]?.content.includes("本地分支已准备，等待人工提交到 Codeup")) {
+      if (!pingcode.comments[0]?.content.includes("本地分支已准备，等待人工提交到 Codeup")) {
         throw new Error("Default demo comment did not describe local handoff");
       }
       const localBranch = await runCommand(

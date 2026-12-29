@@ -1,6 +1,6 @@
 {
   "$schema": "./schemas/config.schema.json",
-  "stateDir": "~/.ai-bridge",
+  "stateDir": ".ai-bridge",
   "pingcode": {
     "baseUrl": "https://open.pingcode.com",
     "auth": {
@@ -93,7 +93,7 @@
     "extraArgs": []
   },
   "workflow": {
-    "externalWrites": false,
+    "externalWrites": true,
     "requirePlanApproval": true,
     "requireTests": true,
     "maxAttempts": 2,
