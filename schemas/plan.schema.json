@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "technicalApproach",
+    "analysis",
+    "solution",
+    "tasks",
+    "risks"
+  ],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "Short restatement of the requested outcome."
+    },
+    "technicalApproach": {
+      "type": "string",
+      "description": "Concrete implementation approach grounded in the repository."
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirementUnderstanding",
+        "searchedScope",
+        "problemAnalysis",
+        "rootCause",
+        "additionalIssues"
+      ],
+      "properties": {
+        "requirementUnderstanding": {
+          "type": "string",
+          "minLength": 1
+        },
+        "searchedScope": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "problemAnalysis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rootCause": {
+          "type": "string",
+          "minLength": 1
+        },
+        "additionalIssues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "solution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "overallApproach",
+        "fileChanges",
+        "compatibilityImpact",
+        "risks"
+      ],
+      "properties": {
+        "overallApproach": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fileChanges": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "added",
+            "modified",
+            "deleted"
+          ],
+          "properties": {
+            "added": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "purpose"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "purpose": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "modified": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "changes"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "changes": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "deleted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "reason"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "compatibilityImpact": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "risks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "description",
+          "acceptanceCriteria",
+          "testPlan"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "acceptanceCriteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "testPlan": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

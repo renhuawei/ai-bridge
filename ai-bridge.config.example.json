@@ -1,0 +1,104 @@
+{
+  "$schema": "./schemas/config.schema.json",
+  "stateDir": "~/.ai-bridge",
+  "pingcode": {
+    "baseUrl": "https://open.pingcode.com",
+    "auth": {
+      "accessToken": "${PINGCODE_ACCESS_TOKEN}",
+      "clientId": "${PINGCODE_CLIENT_ID}",
+      "clientSecret": "${PINGCODE_CLIENT_SECRET}",
+      "tokenHeader": "authorization",
+      "tokenScheme": "Bearer"
+    },
+    "tokenPath": "/v2/auth/token",
+    "tokenMethod": "GET",
+    "endpoints": {
+      "listProjects": "/v2/pjm/projects",
+      "listWorkItemTypes": "/v2/pjm/workitem/workitem_types",
+      "listWorkItemStates": "/v2/pjm/workitem/workitem_states",
+      "listWorkItemPriorities": "/v2/pjm/workitem/workitem_priorities",
+      "listReleases": "/v2/pjm/releases",
+      "currentUser": "/v2/myself",
+      "listWorkItems": "/v2/pjm/workitems",
+      "updateWorkItem": "/v2/pjm/workitems/{itemId}",
+      "createComment": "/v2/comments"
+    },
+    "pagination": {
+      "pageParam": "page_index",
+      "pageSizeParam": "page_size",
+      "pageSize": 100,
+      "startPage": 0,
+      "pageIncrement": 1,
+      "maxPages": 50
+    },
+    "projects": [
+      {
+        "id": "REPLACE_WITH_PINGCODE_PROJECT_ID",
+        "name": "IWS",
+        "repository": "iws-web",
+        "triggerStatuses": [
+          "待处理",
+          "已确认"
+        ],
+        "workingStatusId": "REPLACE_WITH_IN_PROGRESS_STATE_ID",
+        "reviewStatusId": "REPLACE_WITH_IN_REVIEW_STATE_ID",
+        "needsAttentionStatusId": "",
+        "handoffStatusId": "",
+        "typeStatusMap": {},
+        "workItemTypeIds": [],
+        "releaseStageTypes": [],
+        "routingTextRequired": false,
+        "statusField": "state_id",
+        "statusUpdateMethod": "PATCH",
+        "commentField": "content",
+        "commentPrincipalType": "workitem",
+        "assigneeIds": [],
+        "excludedPriorityIds": [],
+        "query": {}
+      }
+    ]
+  },
+  "repositories": {
+    "iws-web": {
+      "path": "/absolute/path/to/iws-web",
+      "remote": "origin",
+      "baseBranch": "dev",
+      "branchPrefix": "ai/",
+      "instructions": "",
+      "setupCommands": [],
+      "verifyCommands": [
+        {
+          "name": "tests",
+          "command": "npm test -- --runInBand"
+        }
+      ],
+      "env": {},
+      "commandTimeoutMs": 900000
+    }
+  },
+  "runner": {
+    "type": "claude",
+    "command": "claude",
+    "model": "",
+    "effort": "high",
+    "timeoutMs": 3600000,
+    "maxTurns": 150,
+    "maxBudgetUsd": 0,
+    "sandbox": true,
+    "extraArgs": []
+  },
+  "workflow": {
+    "externalWrites": false,
+    "requirePlanApproval": true,
+    "requireTests": true,
+    "maxAttempts": 2,
+    "maxItemsPerCycle": 1,
+    "pollIntervalMs": 60000,
+    "createMergeRequest": false,
+    "pushBranch": false,
+    "updatePingCodeStatus": true,
+    "commentOnPingCode": true,
+    "fetchBeforeRun": false,
+    "keepWorktreeOnSuccess": false
+  }
+}

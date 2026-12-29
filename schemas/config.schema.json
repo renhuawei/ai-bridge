@@ -1,0 +1,493 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ai-bridge configuration",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "pingcode",
+    "repositories"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "stateDir": {
+      "type": "string",
+      "description": "Directory for state.json, run artifacts, and temporary worktrees."
+    },
+    "envFile": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "Optional env file relative to the config file. Defaults to .env."
+        },
+        {
+          "const": false,
+          "description": "Disable env file loading."
+        }
+      ]
+    },
+    "pingcode": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "projects"
+      ],
+      "properties": {
+        "baseUrl": {
+          "type": "string"
+        },
+        "tokenPath": {
+          "type": "string"
+        },
+        "tokenMethod": {
+          "type": "string"
+        },
+        "enterpriseHeader": {
+          "type": "string"
+        },
+        "auth": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "accessToken": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "string"
+            },
+            "clientSecret": {
+              "type": "string"
+            },
+            "enterpriseId": {
+              "type": "string"
+            },
+            "tokenHeader": {
+              "type": "string"
+            },
+            "tokenScheme": {
+              "type": "string"
+            }
+          }
+        },
+        "endpoints": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "listProjects": {
+              "type": "string"
+            },
+            "listWorkItemTypes": {
+              "type": "string"
+            },
+            "listWorkItemStates": {
+              "type": "string"
+            },
+            "listWorkItemPriorities": {
+              "type": "string"
+            },
+            "listReleases": {
+              "type": "string"
+            },
+            "currentUser": {
+              "type": "string"
+            },
+            "listWorkItems": {
+              "type": "string"
+            },
+            "updateWorkItem": {
+              "type": "string"
+            },
+            "createComment": {
+              "type": "string"
+            }
+          }
+        },
+        "pagination": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "pageParam": {
+              "type": "string"
+            },
+            "pageSizeParam": {
+              "type": "string"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "startPage": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pageIncrement": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxPages": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "itemsPaths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "projects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "id",
+              "repository"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "repository": {
+                "type": "string"
+              },
+              "triggerStatuses": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "workingStatusId": {
+                "type": "string"
+              },
+              "reviewStatusId": {
+                "type": "string"
+              },
+              "needsAttentionStatusId": {
+                "type": "string"
+              },
+              "handoffStatusId": {
+                "type": "string"
+              },
+              "typeStatusMap": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "workingStatusId": {
+                      "type": "string"
+                    },
+                    "reviewStatusId": {
+                      "type": "string"
+                    },
+                    "needsAttentionStatusId": {
+                      "type": "string"
+                    },
+                    "handoffStatusId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "requirementTypeId": {
+                "type": "string"
+              },
+              "workItemTypeIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "releaseStageTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "routingTextRequired": {
+                "type": "boolean"
+              },
+              "statusField": {
+                "type": "string"
+              },
+              "statusUpdateMethod": {
+                "type": "string"
+              },
+              "commentField": {
+                "type": "string"
+              },
+              "commentPrincipalType": {
+                "type": "string"
+              },
+              "assigneeIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "excludedPriorityIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "query": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "codeup": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "regionId": {
+          "type": "string"
+        },
+        "apiVersion": {
+          "type": "string"
+        },
+        "accessKeyId": {
+          "type": "string"
+        },
+        "accessKeySecret": {
+          "type": "string"
+        },
+        "securityToken": {
+          "type": "string"
+        },
+        "organizationId": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1000
+        },
+        "operations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "method",
+              "path",
+              "action"
+            ],
+            "properties": {
+              "method": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "repositories": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "path",
+          "baseBranch"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "baseBranch": {
+            "type": "string"
+          },
+          "codeupRepositoryId": {
+            "type": "string"
+          },
+          "codeupProjectId": {
+            "type": "string"
+          },
+          "codeupWebUrl": {
+            "type": "string"
+          },
+          "branchPrefix": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "setupCommands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/commandSpec"
+            }
+          },
+          "verifyCommands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/commandSpec"
+            }
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "commandTimeoutMs": {
+            "type": "integer",
+            "minimum": 1000
+          },
+          "mergeRequestDefaults": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "runner": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "type": {
+          "const": "claude"
+        },
+        "command": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1000
+        },
+        "maxTurns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxBudgetUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sandbox": {
+          "type": "boolean"
+        },
+        "extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "externalWrites": {
+          "type": "boolean"
+        },
+        "requirePlanApproval": {
+          "type": "boolean"
+        },
+        "requireTests": {
+          "type": "boolean"
+        },
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxItemsPerCycle": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pollIntervalMs": {
+          "type": "integer",
+          "minimum": 1000
+        },
+        "createMergeRequest": {
+          "type": "boolean"
+        },
+        "pushBranch": {
+          "type": "boolean"
+        },
+        "updatePingCodeStatus": {
+          "type": "boolean"
+        },
+        "commentOnPingCode": {
+          "type": "boolean"
+        },
+        "fetchBeforeRun": {
+          "type": "boolean"
+        },
+        "keepWorktreeOnSuccess": {
+          "type": "boolean"
+        },
+        "branchPrefix": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "commandSpec": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": [
+            "command"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1000
+            },
+            "continueOnError": {
+              "type": "boolean"
+            },
+            "env": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

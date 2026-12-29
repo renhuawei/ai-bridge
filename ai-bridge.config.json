@@ -1,0 +1,109 @@
+{
+  "$schema": "./schemas/config.schema.json",
+  "stateDir": "~/.ai-bridge",
+  "pingcode": {
+    "baseUrl": "https://open.pingcode.com",
+    "auth": {
+      "accessToken": "${PINGCODE_ACCESS_TOKEN}",
+      "clientId": "${PINGCODE_CLIENT_ID}",
+      "clientSecret": "${PINGCODE_CLIENT_SECRET}",
+      "tokenHeader": "authorization",
+      "tokenScheme": "Bearer"
+    },
+    "projects": [
+      {
+        "id": "6507b9c0247e684c09090544",
+        "name": "IWS",
+        "repository": "iws-web",
+        "triggerStatuses": [
+          "打开",
+          "新提交"
+        ],
+        "workingStatusId": "",
+        "reviewStatusId": "",
+        "needsAttentionStatusId": "",
+        "handoffStatusId": "",
+        "typeStatusMap": {
+          "6601a8455b35e662c9822608": {
+            "workingStatusId": "650418ad877e0437ecc0d30c"
+          },
+          "650418ad877e0437ecc0d2fd": {
+            "workingStatusId": "650418ad877e0437ecc0d305"
+          }
+        },
+        "workItemTypeIds": [
+          "6601a8455b35e662c9822608",
+          "650418ad877e0437ecc0d2fd"
+        ],
+        "releaseStageTypes": [
+          "in_progress"
+        ],
+        "routingTextRequired": true,
+        "assigneeIds": [
+          "c405c01a351948159d2565167376b2a0"
+        ],
+        "excludedPriorityIds": [
+          "5cb9466afda1ce4ca0090001",
+          "5cb9466afda1ce4ca0090002"
+        ]
+      }
+    ]
+  },
+  "repositories": {
+    "iws-web": {
+      "path": "/Users/rhw/Documents/workspace/codeup/iws-web",
+      "remote": "origin",
+      "baseBranch": "master",
+      "setupCommands": [
+        {
+          "name": "link-node-modules",
+          "command": "cp -al /Users/rhw/Documents/workspace/codeup/iws-web/node_modules ./node_modules"
+        }
+      ],
+      "verifyCommands": [
+        {
+          "name": "unit-tests",
+          "command": "CI=true npm test -- --runInBand"
+        }
+      ],
+      "commandTimeoutMs": 1800000
+    },
+    "AdminWorkbench": {
+      "path": "/Users/rhw/Documents/workspace/codeup/AdminWorkbench",
+      "remote": "origin",
+      "baseBranch": "master",
+      "verifyCommands": [
+        {
+          "name": "unit-tests",
+          "command": "CI=true npm test -- --runInBand"
+        }
+      ],
+      "commandTimeoutMs": 1800000
+    }
+  },
+  "runner": {
+    "type": "claude",
+    "command": "claude",
+    "model": "",
+    "effort": "high",
+    "timeoutMs": 3600000,
+    "maxTurns": 150,
+    "maxBudgetUsd": 0,
+    "sandbox": true,
+    "extraArgs": []
+  },
+  "workflow": {
+    "externalWrites": false,
+    "requirePlanApproval": true,
+    "requireTests": true,
+    "maxAttempts": 2,
+    "maxItemsPerCycle": 1,
+    "pollIntervalMs": 60000,
+    "createMergeRequest": false,
+    "pushBranch": false,
+    "updatePingCodeStatus": true,
+    "commentOnPingCode": true,
+    "fetchBeforeRun": true,
+    "keepWorktreeOnSuccess": false
+  }
+}

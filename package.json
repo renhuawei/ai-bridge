@@ -1,0 +1,19 @@
+{
+  "name": "ai-bridge",
+  "version": "0.1.0",
+  "description": "AI-driven PingCode requirement orchestration with local development and verification",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "ai-bridge": "./bin/ai-bridge.js"
+  },
+  "scripts": {
+    "start": "node ./bin/ai-bridge.js",
+    "test": "node --test",
+    "demo": "node ./bin/ai-bridge.js demo",
+    "check": "find bin src test -name '*.js' -exec node --check {} \\; && node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
